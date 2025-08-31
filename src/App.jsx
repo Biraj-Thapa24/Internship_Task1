@@ -1,6 +1,6 @@
 import React from 'react'
-import Registartion from './components/RegistrationForm/RegistrationForm'
 
+import Registartion from './components/RegistrationForm/RegistrationForm'
 const App = () => {
   return (
     <div>
