@@ -1,50 +1,82 @@
 import React, { useState } from "react";
+import PropTypes from "prop-types";
 import TableHeader from "./TableHeader";
 import TableBody from "./TableBody";
+import Pagination from "./Pagination";
 import { toast } from "react-toastify";
 import { printSelectedRows } from "../utils/PrintUtils";
 
-const DataTable = ({ data, onDelete }) => {
+
+const DataTable = ({ data, onDelete, columns, rowsPerPage = 5 }) => {
   const [selectedIds, setSelectedIds] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const toggleSelect = (id) => {
-    setSelectedIds(selectedIds.includes(id) ? selectedIds.filter(sid => sid !== id) : [...selectedIds, id]);
-  };
+  // Pagination logic
+  const totalPages = Math.ceil(data.length / rowsPerPage);
+  const indexOfLastRow = currentPage * rowsPerPage;
+  const indexOfFirstRow = indexOfLastRow - rowsPerPage;
+  const currentRows = data.slice(indexOfFirstRow, indexOfLastRow);
 
-  const toggleSelectAll = () => {
-    if(selectedIds.length === data.length) setSelectedIds([]);
-    else setSelectedIds(data.map(row => row.id));
-  };
+  const toggleSelect = id =>
+    setSelectedIds(prev => (prev.includes(id) ? prev.filter(sid => sid !== id) : [...prev, id]));
+
+  const toggleSelectAll = () =>
+    setSelectedIds(prev => (prev.length === currentRows.length ? [] : currentRows.map(row => row.id)));
 
   const handleDelete = () => {
-    if(selectedIds.length === 0) { toast.error("No rows selected"); return; }
+    if (!selectedIds.length) return toast.error("No rows selected");
     onDelete(selectedIds);
     setSelectedIds([]);
   };
 
-const handlePrint = () => {
-  if (selectedIds.length === 0) {
-    toast.error("No rows selected");
-    return;
-  }
-
-  const rowsToPrint = data.filter(row => selectedIds.includes(row.id));
-  printSelectedRows(rowsToPrint);
-  toast.success(`${rowsToPrint.length} row(s) sent to print`);
-};
+  const handlePrint = () => {
+    if (!selectedIds.length) return toast.error("No rows selected");
+    printSelectedRows(currentRows.filter(row => selectedIds.includes(row.id)));
+    toast.success(`${selectedIds.length} row(s) sent to print`);
+  };
 
   return (
-    <div className="max-w-4xl mx-auto mt-6">
+    <div className="max-w-full overflow-x-auto">
       <div className="flex gap-2 mb-2">
-        <button onClick={handleDelete} className="bg-red-500 text-white px-3 py-1 rounded">Delete</button>
-        <button onClick={handlePrint} className="bg-green-500 text-white px-3 py-1 rounded">Print</button>
+        <button onClick={handleDelete} className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600">
+          Delete
+        </button>
+        <button onClick={handlePrint} className="bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600">
+          Print
+        </button>
       </div>
-      <table className="w-full border-collapse border">
-        <TableHeader allSelected={selectedIds.length===data.length && data.length>0} toggleSelectAll={toggleSelectAll}/>
-        <TableBody data={data} selectedIds={selectedIds} toggleSelect={toggleSelect}/>
+
+      <table className="w-full border border-gray-300 border-collapse">
+        <TableHeader
+          allSelected={selectedIds.length === currentRows.length && currentRows.length > 0}
+          toggleSelectAll={toggleSelectAll}
+          columns={columns}
+        />
+        <TableBody
+          data={currentRows}
+          selectedIds={selectedIds}
+          toggleSelect={toggleSelect}
+          columns={columns}
+        />
       </table>
+
+      <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
     </div>
   );
+};
+
+DataTable.propTypes = {
+  data: PropTypes.arrayOf(PropTypes.object),
+  onDelete: PropTypes.func,
+  columns: PropTypes.arrayOf(PropTypes.string),
+  rowsPerPage: PropTypes.number,
+};
+
+DataTable.defaultProps = {
+  data: [],
+  onDelete: () => {},
+  columns: [],
+  rowsPerPage: 5,
 };
 
 export default DataTable;
